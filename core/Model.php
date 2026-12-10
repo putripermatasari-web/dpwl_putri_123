@@ -1,4 +1,3 @@
-
 <?php
 class Model
 {
@@ -8,13 +7,17 @@ class Model
     {
         require_once __DIR__ . '/../config/database.php';
 
-        $this->db = new mysqli(
-            $dbhost,
-            $dbuser,
-            $dbpass,
-            $dbname,
-            $dbport
-        );
+        $dbhost = $host ?? 'localhost';
+        $dbuser = $user ?? 'root';
+        $dbpass = $password ?? '';
+        $dbname = $database ?? 'db_penyewaan_007';
+        $dbport = 3306;
+
+        if (isset($conn) && $conn instanceof mysqli) {
+            $this->db = $conn;
+        } else {
+            $this->db = new mysqli($dbhost, $dbuser, $dbpass, $dbname, $dbport);
+        }
 
         if ($this->db->connect_error) {
             die('Koneksi database gagal: ' . $this->db->connect_error);
