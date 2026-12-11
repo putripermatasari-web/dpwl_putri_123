@@ -1,29 +1,53 @@
 
 <?php
-
 class Login_C extends Controller
 {
     public function index()
     {
-        $this->load->view('login');
+        $isipsn['psn'] = $this->session->flashdata('pesan');
+
+        $this->load->view('login', $isipsn);
     }
 
     public function CekLogin()
     {
-        $email = $_POST['email'];
-        $password = $_POST['pass'];
+        // Mengambil data dari form login
+        $email = trim($this->post('email'));
+        $password = $this->post('pass');
 
+        // Mengambil data admin dari database
         $cekdata = $this->load->model('Login_M');
-        $datauser = $cekdata->ambildata($email, $password);
+        $datauser = $cekdata->ambildata($email);
 
-        if ($datauser) {
+        // Memeriksa username dan password
+        if (
+            $datauser &&
+            hash_equals(
+                hash('sha256', $password),
+                $datauser['password']
+            )
+        ) {
+            // Menyimpan sesi admin
             $this->session->set_userdata('emailuser', $email);
 
-            echo '<script>alert("Login berhasil sebagai ' .
-                $this->session->userdata('emailuser') .
-                '");</script>';
+            // Mengarahkan ke halaman data mobil
+            echo '<script>
+                alert("Login berhasil!");
+               window.location.href = "/dpwl_putri_123/index.php?url=Mobil_C/index";
+            </script>';
+
         } else {
-            echo '<script>alert("Gagal: Silahkan cek email, password, atau status akun Anda...");</script>';
+            // Menyimpan pesan kegagalan
+            $this->session->set_flashdata(
+                'pesan',
+                'Login gagal! Periksa email dan password Anda.'
+            );
+
+            // Kembali ke halaman login
+            echo '<script>
+                alert("Login gagal! Periksa email dan password Anda.");
+                window.location.href = "/dpwl_putri_123/index.php?url=Mobil_C/index";
+            </script>';
         }
     }
 }

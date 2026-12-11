@@ -4,7 +4,9 @@ class Session
 {
     public function __construct()
     {
-        session_start();
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
     }
 
     public function set_userdata($key, $value)
@@ -22,14 +24,15 @@ class Session
         unset($_SESSION[$key]);
     }
 
-    public function set_flashdata($key, $value = null)
+    public function set_flashdata($key, $value)
     {
-        if ($value !== null) {
-            $_SESSION['_flash'][$key] = $value;
-        } else {
-            $data = $_SESSION['_flash'][$key] ?? null;
-            unset($_SESSION['_flash'][$key]);
-            return $data;
-        }
+        $_SESSION['_flash'][$key] = $value;
+    }
+
+    public function flashdata($key)
+    {
+        $data = $_SESSION['_flash'][$key] ?? null;
+        unset($_SESSION['_flash'][$key]);
+        return $data;
     }
 }

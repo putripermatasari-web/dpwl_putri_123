@@ -1,15 +1,16 @@
-
 <?php
 class Login_M extends Model
 {
-    function ambildata($email, $pass)
+    public function ambildata($email)
     {
-        $dtadmin = $this->db->prepare("select username, password, status_akun
-            from admin where username=? and password=? and status_Akun='Aktif'");
+        $sql = "SELECT username, password, status_akun
+                FROM admin
+                WHERE username = ?";
 
-        $dtadmin->bind_param("ss", $email, $pass);
-        $dtadmin->execute();
+        $stmt = $this->db->prepare($sql);
+        $stmt->bind_param("s", $email);
+        $stmt->execute();
 
-        return $dtadmin->get_result()->fetch_assoc();
+        return $stmt->get_result()->fetch_assoc();
     }
 }

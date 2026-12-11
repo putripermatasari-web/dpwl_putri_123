@@ -1,84 +1,175 @@
 <?php
-require_once 'model/Penyewa_M007.php';
 
-class Penyewa_C007 {
+require_once __DIR__ . '/../model/Penyewa_M007.php';
+
+class Penyewa_C007
+{
     private $model;
 
-    public function __construct() {
+    public function __construct()
+    {
         $this->model = new Penyewa_M007();
     }
 
-    public function index() {
-        $penyewa = $this->model->getAll();
-        require_once 'view/penyewa/daftar_penyewaview007.php';
+    private function tampilkan($file, $data = [])
+    {
+        extract($data);
+
+        include 'view/layout/header.php';
+        include 'view/layout/sidebar.php';
+        include $file;
+        include 'view/layout/footer.php';
     }
 
-    public function tambah() {
-        require_once 'view/penyewa/create_penyewaview007.php';
+    // Halaman daftar penyewa
+    public function index()
+    {
+        $data['penyewa'] = $this->model->getAllPenyewa();
+        $this->tampilkan('view/penyewa/daftar_penyewaview007.php', $data);
     }
 
-    public function simpan() {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (!is_dir('uploads')) {
-                mkdir('uploads', 0777, true);
-            }
+    // Tampilkan form tambah data
+    public function tambah()
+    {
+        $this->tampilkan('view/penyewa/create_penyewaview007.php');
+    }
 
-            $nama_ktp = null;
-            if (!empty($_FILES['ft_ktp']['name'])) {
-                $ext_ktp = pathinfo($_FILES['ft_ktp']['name'], PATHINFO_EXTENSION);
-                $nama_ktp = 'ft_ktp_' . uniqid() . '.' . $ext_ktp;
-                move_uploaded_file($_FILES['ft_ktp']['tmp_name'], 'uploads/' . $nama_ktp);
-            }
+    // Proses simpan data baru
+    public function simpan()
+    {
+        $data = [
+            'user_plg'   => trim($_POST['username007'] ?? ''),
+            'sandi'      => trim($_POST['sandi007'] ?? ''),
+            'nik'        => trim($_POST['nik007'] ?? ''),
+            'nm_lngkp'   => trim($_POST['nm_lngkp007'] ?? ''),
+            'no_hp'      => trim($_POST['no_hp007'] ?? ''),
+            'almt_lngkp' => trim($_POST['almt_lngkp007'] ?? '')
+        ];
 
-            $nama_sim = null;
-            if (!empty($_FILES['ft_sim_a']['name'])) {
-                $ext_sim = pathinfo($_FILES['ft_sim_a']['name'], PATHINFO_EXTENSION);
-                $nama_sim = 'ft_sim_a_' . uniqid() . '.' . $ext_sim;
-                move_uploaded_file($_FILES['ft_sim_a']['tmp_name'], 'uploads/' . $nama_sim);
+        foreach ($data as $nilai) {
+            if ($nilai === '') {
+                die('Semua data penyewa wajib diisi.');
             }
-
-            $this->model->insertData($_POST, $nama_ktp, $nama_sim);
-            header('Location: ?url=Penyewa_C007');
-            exit;
         }
-    }
 
-    public function edit($id) {
-        $row = $this->model->getById($id);
-        if ($row) {
-            require_once 'view/penyewa/edit_penyewaview007.php';
-        } else {
-            header('Location: ?url=Penyewa_C007');
-            exit;
+        if ($this->model->cekUser($data['user_plg'])) {
+            die('Username sudah digunakan.');
         }
-    }
 
-    public function update($id) {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $nama_ktp = null;
-            if (!empty($_FILES['ft_ktp']['name'])) {
-                $ext_ktp = pathinfo($_FILES['ft_ktp']['name'], PATHINFO_EXTENSION);
-                $nama_ktp = 'ft_ktp_' . uniqid() . '.' . $ext_ktp;
-                move_uploaded_file($_FILES['ft_ktp']['tmp_name'], 'uploads/' . $nama_ktp);
-            }
+        $data['ft_ktp']   = $this->uploadFoto('ft_ktp');
+        $data['ft_sim_a'] = $this->uploadFoto('ft_sim_a');
 
-            $nama_sim = null;
-            if (!empty($_FILES['ft_sim_a']['name'])) {
-                $ext_sim = pathinfo($_FILES['ft_sim_a']['name'], PATHINFO_EXTENSION);
-                $nama_sim = 'ft_sim_a_' . uniqid() . '.' . $ext_sim;
-                move_uploaded_file($_FILES['ft_sim_a']['tmp_name'], 'uploads/' . $nama_sim);
-            }
+        $this->model->simpanPenyewa($data);
 
-            $this->model->updateData($id, $_POST, $nama_ktp, $nama_sim);
-            header('Location: ?url=Penyewa_C007');
-            exit;
-        }
-    }
-
-    public function hapus($id) {
-        $this->model->deleteData($id);
-        header('Location: ?url=Penyewa_C007');
+        header('Location: index.php?url=Penyewa_C007/index');
         exit;
     }
+
+    // Tampilkan form edit berdasarkan username
+    public function edit($username = '')
+    {
+        $username = trim($username !== '' ? $username : ($_GET['user'] ?? ''));
+
+        if ($username === '') {
+            die('Username penyewa tidak ditemukan.');
+        }
+
+        $row = $this->model->getByUsername($username);
+
+        if (!$row) {
+            die('Data penyewa tidak ditemukan.');
+        }
+
+        $this->tampilkan('view/penyewa/edit_penyewaview007.php', [
+            'row' => $row
+        ]);
+    }
+
+    // Proses update data berdasarkan username
+    public function update($username = '')
+    {
+        $username = trim($_POST['username007'] ?? $_POST['user_plg'] ?? ($username !== '' ? $username : ($_GET['user'] ?? '')));
+
+        if ($username === '') {
+            die('Username penyewa tidak ditemukan.');
+        }
+
+        $data = [
+            'user_plg'   => $username,
+            'nik'        => trim($_POST['nik007'] ?? ''),
+            'nm_lngkp'   => trim($_POST['nm_lngkp007'] ?? ''),
+            'no_hp'      => trim($_POST['no_hp007'] ?? ''),
+            'almt_lngkp' => trim($_POST['almt_lngkp007'] ?? '')
+        ];
+
+        foreach ($data as $key => $nilai) {
+            if ($key !== 'user_plg' && $nilai === '') {
+                die('Semua data penyewa wajib diisi.');
+            }
+        }
+
+        $data['ft_ktp']   = $this->uploadFoto('ft_ktp');
+        $data['ft_sim_a'] = $this->uploadFoto('ft_sim_a');
+
+        $sandi = trim($_POST['sandi007'] ?? '');
+
+        $this->model->updatePenyewa($data, $sandi);
+
+        header('Location: index.php?url=Penyewa_C007/index');
+        exit;
+    }
+
+    // Proses hapus data berdasarkan username
+    public function hapus($username = '')
+    {
+        $username = trim($username !== '' ? $username : ($_GET['user'] ?? ''));
+
+        if ($username === '') {
+            die('Username penyewa tidak ditemukan.');
+        }
+
+        $this->model->hapusPenyewa($username);
+
+        header('Location: index.php?url=Penyewa_C007/index');
+        exit;
+    }
+
+    private function uploadFoto($namaInput)
+    {
+        if (
+            !isset($_FILES[$namaInput]) ||
+            $_FILES[$namaInput]['error'] === UPLOAD_ERR_NO_FILE
+        ) {
+            return '';
+        }
+
+        if ($_FILES[$namaInput]['error'] !== UPLOAD_ERR_OK) {
+            die('Upload foto gagal: ' . $namaInput);
+        }
+
+        $ekstensi = strtolower(
+            pathinfo($_FILES[$namaInput]['name'], PATHINFO_EXTENSION)
+        );
+
+        if (!in_array($ekstensi, ['jpg', 'jpeg', 'png'], true)) {
+            die('Foto harus JPG, JPEG, atau PNG.');
+        }
+
+        $folder = __DIR__ . '/../uploads/';
+
+        if (!is_dir($folder)) {
+            mkdir($folder, 0777, true);
+        }
+
+        $namaFile = uniqid($namaInput . '_') . '.' . $ekstensi;
+
+        if (!move_uploaded_file(
+            $_FILES[$namaInput]['tmp_name'],
+            $folder . $namaFile
+        )) {
+            die('Foto gagal disimpan.');
+        }
+
+        return $namaFile;
+    }
 }
-?>

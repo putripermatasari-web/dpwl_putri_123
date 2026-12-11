@@ -1,79 +1,208 @@
+
 <?php
-class Penyewa_M007 {
+
+class Penyewa_M007
+{
     private $db;
 
-    public function __construct() {
-        $this->db = new PDO('mysql:host=localhost;dbname=db_penyewaan_007', 'root', '');
-        $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    }
+    public function __construct()
+    {
+        $this->db = new mysqli(
+            "localhost",
+            "root",
+            "",
+            "rental_mobil"
+        );
 
-    public function getAll() {
-        $stmt = $this->db->query("SELECT * FROM penyewa ORDER BY id_penyewa DESC");
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    public function getById($id) {
-        $stmt = $this->db->prepare("SELECT * FROM penyewa WHERE id_penyewa = ?");
-        $stmt->execute([$id]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
-    }
-
-    public function insertData($data, $ft_ktp, $ft_sim_a) {
-        $sql = "INSERT INTO penyewa (user_plg007, Sandi007, Nik007, nm_lngkp007, no_hp007, almt_lngkp007, ft_ktp, ft_sim_a) 
-                VALUES (:user, :sandi, :nik, :nama, :hp, :almt, :ktp, :sim)";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            ':user'  => $data['username007'],
-            ':sandi' => password_hash($data['sandi007'], PASSWORD_DEFAULT),
-            ':nik'   => $data['nik007'],
-            ':nama'  => $data['nm_lngkp007'],
-            ':hp'    => $data['no_hp007'],
-            ':almt'  => $data['almt_lngkp007'],
-            ':ktp'   => $ft_ktp,
-            ':sim'   => $ft_sim_a
-        ]);
-    }
-
-    public function updateData($id, $data, $ft_ktp, $ft_sim_a) {
-        $oldData = $this->getById($id);
-
-        $ktp = ($ft_ktp !== null) ? $ft_ktp : $oldData['ft_ktp'];
-        $sim = ($ft_sim_a !== null) ? $ft_sim_a : $oldData['ft_sim_a'];
-
-        if (!empty($data['sandi007'])) {
-            $sandi = password_hash($data['sandi007'], PASSWORD_DEFAULT);
-            $sql = "UPDATE penyewa SET user_plg007 = :user, Sandi007 = :sandi, Nik007 = :nik, nm_lngkp007 = :nama, no_hp007 = :hp, almt_lngkp007 = :almt, ft_ktp = :ktp, ft_sim_a = :sim WHERE id_penyewa = :id";
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([
-                ':user'  => $data['username007'],
-                ':sandi' => $sandi,
-                ':nik'   => $data['nik007'],
-                ':nama'  => $data['nm_lngkp007'],
-                ':hp'    => $data['no_hp007'],
-                ':almt'  => $data['almt_lngkp007'],
-                ':ktp'   => $ktp,
-                ':sim'   => $sim,
-                ':id'    => $id
-            ]);
-        } else {
-            $sql = "UPDATE penyewa SET user_plg007 = :user, Nik007 = :nik, nm_lngkp007 = :nama, no_hp007 = :hp, almt_lngkp007 = :almt, ft_ktp = :ktp, ft_sim_a = :sim WHERE id_penyewa = :id";
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([
-                ':user'  => $data['username007'],
-                ':nik'   => $data['nik007'],
-                ':nama'  => $data['nm_lngkp007'],
-                ':hp'    => $data['no_hp007'],
-                ':almt'  => $data['almt_lngkp007'],
-                ':ktp'   => $ktp,
-                ':sim'   => $sim,
-                ':id'    => $id
-            ]);
+        if ($this->db->connect_error) {
+            die("Koneksi database gagal: " . $this->db->connect_error);
         }
+
+        $this->db->set_charset("utf8mb4");
     }
 
-    public function deleteData($id) {
-        $stmt = $this->db->prepare("DELETE FROM penyewa WHERE id_penyewa = ?");
-        $stmt->execute([$id]);
+    // MENAMPILKAN SEMUA PENYEWA
+    public function getAllPenyewa()
+    {
+        $sql = "SELECT * FROM penyewa";
+        $result = $this->db->query($sql);
+
+        if (!$result) {
+            die("Gagal mengambil data: " . $this->db->error);
+        }
+
+        return $result->fetch_all(MYSQLI_ASSOC);
+    }
+
+    // CEK USERNAME
+    public function cekUser($username)
+    {
+        $stmt = $this->db->prepare(
+            "SELECT user_plg FROM penyewa WHERE user_plg = ?"
+        );
+
+        if (!$stmt) {
+            die("Query cek username gagal: " . $this->db->error);
+        }
+
+        $stmt->bind_param("s", $username);
+        $stmt->execute();
+
+        $hasil = $stmt->get_result()->num_rows > 0;
+
+        $stmt->close();
+
+        return $hasil;
+    }
+
+    // SIMPAN PENYEWA BARU
+    public function simpanPenyewa($data)
+    {
+        $sql = "INSERT INTO penyewa
+        (user_plg, sandi, nik, nm_lngkp, no_hp,
+         almt_lngkp, ft_ktp, ft_sim_a)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+
+        $stmt = $this->db->prepare($sql);
+
+        if (!$stmt) {
+            die("Query simpan gagal: " . $this->db->error);
+        }
+
+        $stmt->bind_param(
+            "ssssssss",
+            $data['user_plg'],
+            $data['sandi'],
+            $data['nik'],
+            $data['nm_lngkp'],
+            $data['no_hp'],
+            $data['almt_lngkp'],
+            $data['ft_ktp'],
+            $data['ft_sim_a']
+        );
+
+        if (!$stmt->execute()) {
+            die("Gagal menyimpan data: " . $stmt->error);
+        }
+
+        $stmt->close();
+
+        return true;
+    }
+
+    // MENGAMBIL DATA BERDASARKAN USERNAME
+    public function getByUsername($username)
+    {
+        $stmt = $this->db->prepare(
+            "SELECT * FROM penyewa WHERE user_plg = ?"
+        );
+
+        if (!$stmt) {
+            die("Query edit gagal: " . $this->db->error);
+        }
+
+        $stmt->bind_param("s", $username);
+        $stmt->execute();
+
+        $hasil = $stmt->get_result()->fetch_assoc();
+
+        $stmt->close();
+
+        return $hasil;
+    }
+
+    // UPDATE PENYEWA
+    public function updatePenyewa($data, $sandi = '')
+    {
+        if ($sandi !== '') {
+            $sql = "UPDATE penyewa SET
+                sandi = ?,
+                nik = ?,
+                nm_lngkp = ?,
+                no_hp = ?,
+                almt_lngkp = ?,
+                ft_ktp = IF(? = '', ft_ktp, ?),
+                ft_sim_a = IF(? = '', ft_sim_a, ?)
+                WHERE user_plg = ?";
+
+            $stmt = $this->db->prepare($sql);
+
+            if (!$stmt) {
+                die("Query update gagal: " . $this->db->error);
+            }
+
+            $stmt->bind_param(
+                "ssssssssss",
+                $sandi,
+                $data['nik'],
+                $data['nm_lngkp'],
+                $data['no_hp'],
+                $data['almt_lngkp'],
+                $data['ft_ktp'],
+                $data['ft_ktp'],
+                $data['ft_sim_a'],
+                $data['ft_sim_a'],
+                $data['user_plg']
+            );
+
+        } else {
+            $sql = "UPDATE penyewa SET
+                nik = ?,
+                nm_lngkp = ?,
+                no_hp = ?,
+                almt_lngkp = ?,
+                ft_ktp = IF(? = '', ft_ktp, ?),
+                ft_sim_a = IF(? = '', ft_sim_a, ?)
+                WHERE user_plg = ?";
+
+            $stmt = $this->db->prepare($sql);
+
+            if (!$stmt) {
+                die("Query update gagal: " . $this->db->error);
+            }
+
+            $stmt->bind_param(
+                "sssssssss",
+                $data['nik'],
+                $data['nm_lngkp'],
+                $data['no_hp'],
+                $data['almt_lngkp'],
+                $data['ft_ktp'],
+                $data['ft_ktp'],
+                $data['ft_sim_a'],
+                $data['ft_sim_a'],
+                $data['user_plg']
+            );
+        }
+
+        if (!$stmt->execute()) {
+            die("Gagal mengubah data: " . $stmt->error);
+        }
+
+        $stmt->close();
+
+        return true;
+    }
+
+    // HAPUS PENYEWA
+    public function hapusPenyewa($username)
+    {
+        $stmt = $this->db->prepare(
+            "DELETE FROM penyewa WHERE user_plg = ?"
+        );
+
+        if (!$stmt) {
+            die("Query hapus gagal: " . $this->db->error);
+        }
+
+        $stmt->bind_param("s", $username);
+
+        if (!$stmt->execute()) {
+            die("Gagal menghapus data: " . $stmt->error);
+        }
+
+        $stmt->close();
+
+        return true;
     }
 }
-?>
